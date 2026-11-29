@@ -88,7 +88,8 @@ inputs:
     default: '1.26.0'
   opengrep-checksum:
     description: >
-      Optional SHA256 checksum for the opengrep_manylinux_x86 CLI asset. When
+      Optional SHA256 checksum for the Linux x86 CLI asset of that version
+      (opengrep_manylinux_x86 up to 1.x, opengrep_linux_x86 from 2.0.0). When
       empty, the pinned default checksum is used for the default version;
       other versions resolve the checksum from OpenGrep release metadata.
     required: false
@@ -326,6 +327,7 @@ runs:
         # different binaries per release and they are not interchangeable:
         #
         #   opengrep_manylinux_x86         the CLI users install locally; signed
+        #                                  (named opengrep_linux_x86 from 2.0.0)
         #   opengrep-core_linux_x86.tar.gz the engine; unsigned
         #
         # They report the same version and find the same issues, but order
@@ -342,15 +344,13 @@ runs:
         # error rather than a missing-file one.
         DEFAULT_OPENGREP_VERSION="1.26.0"
         DEFAULT_EXPECTED_SHA256="40c21299eeddabf743b856daa843d24f9d4a027130671cd45b3b21776fd9ab26"
-        ASSET_NAME="$(resolve_opengrep_asset "${RUNNER_OS:-}" "${RUNNER_ARCH:-}")"
         OPENGREP_VERSION="${INPUTS_OPENGREP_VERSION:-$DEFAULT_OPENGREP_VERSION}"
         EXPECTED_SHA256="${INPUTS_OPENGREP_CHECKSUM}"
         DOWNLOAD_URL=""
 
-        # Sigstore identity of the upstream workflow that signs release assets.
-        # Verified stable across releases; update it here if OpenGrep renames
-        # or moves its release workflow.
-        COSIGN_IDENTITY="https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/main"
+        # Issuer of the Sigstore certificate on release assets. The identity
+        # it must name depends on the version and is derived below by
+        # opengrep_signing_identity_regexp (scripts/validators.sh).
         COSIGN_OIDC_ISSUER="https://token.actions.githubusercontent.com"
 
         if [ "$OPENGREP_VERSION" = "latest" ]; then
@@ -378,17 +378,24 @@ runs:
             "$RELEASE_API_URL"
 
           RESOLVED_VERSION=$(jq -r '.tag_name // empty' release.json)
+          if [ -z "$RESOLVED_VERSION" ]; then
+            printf 'Error: Unable to resolve OpenGrep release tag\n' >&2
+            exit 1
+          fi
+          OPENGREP_VERSION="${RESOLVED_VERSION#v}"
+
+          # The asset name depends on the version, which for "latest" is
+          # only known now.
+          ASSET_NAME="$(resolve_opengrep_asset "${RUNNER_OS:-}" "${RUNNER_ARCH:-}" "$OPENGREP_VERSION")"
           DOWNLOAD_URL=$(jq -r \
             --arg asset "$ASSET_NAME" \
             '.assets[] | select(.name == $asset) | .browser_download_url' \
             release.json)
 
-          if [ -z "$RESOLVED_VERSION" ] || [ -z "$DOWNLOAD_URL" ]; then
+          if [ -z "$DOWNLOAD_URL" ]; then
             printf 'Error: Unable to resolve OpenGrep release asset: %s\n' "$ASSET_NAME" >&2
             exit 1
           fi
-
-          OPENGREP_VERSION="${RESOLVED_VERSION#v}"
 
           if [ -z "$EXPECTED_SHA256" ]; then
             EXPECTED_SHA256=$(jq -r \
@@ -401,6 +408,8 @@ runs:
               exit 1
             fi
           fi
+        else
+          ASSET_NAME="$(resolve_opengrep_asset "${RUNNER_OS:-}" "${RUNNER_ARCH:-}" "$OPENGREP_VERSION")"
         fi
 
         RELEASE_BASE_URL="https://github.com/opengrep/opengrep/releases/download/v$OPENGREP_VERSION"
@@ -435,6 +444,8 @@ runs:
             exit 1
           fi
 
+          COSIGN_IDENTITY_REGEXP="$(opengrep_signing_identity_regexp "$OPENGREP_VERSION")"
+
           printf 'Verifying OpenGrep release signature...\n'
           curl -fsSL -o opengrep-asset.sig "$RELEASE_BASE_URL/$ASSET_NAME.sig"
           curl -fsSL -o opengrep-asset.cert "$RELEASE_BASE_URL/$ASSET_NAME.cert"
@@ -442,11 +453,11 @@ runs:
           cosign verify-blob \
             --certificate opengrep-asset.cert \
             --signature opengrep-asset.sig \
-            --certificate-identity "$COSIGN_IDENTITY" \
+            --certificate-identity-regexp "$COSIGN_IDENTITY_REGEXP" \
             --certificate-oidc-issuer "$COSIGN_OIDC_ISSUER" \
             opengrep-asset
 
-          printf '✅ Signature verified (%s)\n' "$COSIGN_IDENTITY"
+          printf '✅ Signature verified (%s)\n' "$COSIGN_IDENTITY_REGEXP"
         else
           printf 'Warning: signature verification disabled (verify-signature=false)\n' >&2
         fi

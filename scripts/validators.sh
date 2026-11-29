@@ -148,28 +148,52 @@ validate_opengrep_version() {
   return 1
 }
 
-# Map a runner platform to the OpenGrep release asset to install.
+# Map a runner platform, and the OpenGrep version to install, to the release
+# asset to download.
 #
 # Prints the asset name on stdout and returns 0 for a supported platform;
 # prints an explicit error to stderr and returns 1 otherwise. The action
 # calls this during input validation so an unsupported runner fails with a
 # clear message instead of a curl 404 halfway through the install step.
 #
-# Adding a platform is one case arm plus the matching checksum wiring:
-# upstream publishes opengrep_musllinux_x86, opengrep_manylinux_aarch64,
-# opengrep_musllinux_aarch64, opengrep_osx_arm64, opengrep_osx_x86, and
-# opengrep_windows_x86.exe alongside the manylinux x86 asset used here.
-# Only the manylinux x86 asset is exercised by CI today, so the others stay
-# unsupported rather than untested.
+# The Linux x86 CLI asset was renamed in OpenGrep 2.0.0:
 #
-# Usage: resolve_opengrep_asset <runner-os> <runner-arch>
+#   1.x   opengrep_manylinux_x86
+#   2.x+  opengrep_linux_x86
+#
+# The version is optional. Without one (input validation, before the version
+# is known) the 1.x name is printed: the platform check is what matters
+# there. "latest" is refused, because the name depends on which release that
+# turns out to be; resolve it to a tag first.
+#
+# Adding a platform is one case arm plus the matching checksum wiring:
+# upstream publishes aarch64, macOS and Windows assets alongside the Linux
+# x86 one used here. Only Linux x86 is exercised by CI today, so the others
+# stay unsupported rather than untested.
+#
+# Usage: resolve_opengrep_asset <runner-os> <runner-arch> [<opengrep-version>]
 resolve_opengrep_asset() {
   local runner_os="$1"
   local runner_arch="$2"
+  local version="${3:-}"
+  local major=1
+
+  if [ -n "$version" ]; then
+    version="${version#v}"
+    if ! [[ "$version" =~ ^([0-9]+)[.][0-9]+[.][0-9]+([-][A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
+      printf 'Error: Cannot choose a release asset for OpenGrep version: %s\n' "$version" >&2
+      return 1
+    fi
+    major=$((10#${BASH_REMATCH[1]}))
+  fi
 
   case "${runner_os}/${runner_arch}" in
     "Linux/X64")
-      printf 'opengrep_manylinux_x86\n'
+      if [ "$major" -ge 2 ]; then
+        printf 'opengrep_linux_x86\n'
+      else
+        printf 'opengrep_manylinux_x86\n'
+      fi
       return 0
       ;;
   esac
@@ -178,6 +202,31 @@ resolve_opengrep_asset() {
     "${runner_os:-unknown}" "${runner_arch:-unknown}" >&2
   printf 'This action supports Linux/X64 runners only.\n' >&2
   return 1
+}
+
+# Print the Sigstore certificate identity, as an anchored regular expression,
+# that the release asset of an OpenGrep version must be signed with.
+#
+# Upstream signs every release from its rolling-release workflow. Up to
+# 1.29.0 that workflow ran on main; from 1.30.0 most releases run it on a
+# branch named for the release (release-v1.33.1), and some still on main
+# (2.1.0). The expression admits exactly those two refs for the version being
+# installed: a certificate from another branch, another workflow, another
+# repository, or the branch of another release is refused. Dots are escaped
+# so that they match only a dot.
+#
+# Usage: opengrep_signing_identity_regexp <opengrep-version>
+opengrep_signing_identity_regexp() {
+  local version="${1:-}"
+  version="${version#v}"
+
+  if ! [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+([-][A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
+    printf 'Error: Cannot derive a signing identity for OpenGrep version: %s\n' "${version:-<empty>}" >&2
+    return 1
+  fi
+
+  local escaped="${version//./\\.}"
+  printf '^https://github[.]com/opengrep/opengrep/[.]github/workflows/rolling-release[.]yml@refs/heads/(main|release-v%s)$\n' "$escaped"
 }
 
 # SHA256 validator for user-supplied OpenGrep release checksums.
