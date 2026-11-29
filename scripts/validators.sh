@@ -208,9 +208,8 @@ resolve_opengrep_asset() {
 # that the release asset of an OpenGrep version must be signed with.
 #
 # Upstream signs every release from its rolling-release workflow. Up to
-# 1.29.0 that workflow ran on main; from 1.30.0 most releases run it on a
-# branch named for the release (release-v1.33.1), and some still on main
-# (2.1.0). The expression admits exactly those two refs for the version being
+# 1.30.0 that workflow ran on main; 1.30.1 to 1.33.1 ran it on a branch named
+# for the release (release-v1.33.1), and 2.0.0 and 2.1.0 on main again. The expression admits exactly those two refs for the version being
 # installed: a certificate from another branch, another workflow, another
 # repository, or the branch of another release is refused. Dots are escaped
 # so that they match only a dot.

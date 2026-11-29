@@ -135,9 +135,9 @@ identity: https://github.com/opengrep/opengrep/.github/workflows/rolling-release
 issuer:   https://token.actions.githubusercontent.com
 ```
 
-Releases up to 1.29.0 were signed from `main`; from 1.30.0 most are signed
-from a branch named for the release (`release-v1.33.1`), and some still from
-`main` (2.1.0). The action passes cosign an anchored expression that admits
+Releases up to 1.30.0 were signed from `main`, 1.30.1 to 1.33.1 from a
+branch named for the release (`release-v1.33.1`), and 2.0.0 and 2.1.0 from
+`main` again. The action passes cosign an anchored expression that admits
 exactly these two refs for the version it installs, built by
 `opengrep_signing_identity_regexp` in
 [`scripts/validators.sh`](scripts/validators.sh). A certificate from another

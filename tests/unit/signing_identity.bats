@@ -39,12 +39,12 @@ assert_identity_refused() {
 # admits what upstream signs with
 # -----------------------------------------------------------------------------
 
-@test "identity: admits main (1.26.0 to 1.29.0, 2.1.0)" {
+@test "identity: admits main (up to 1.30.0, and 2.x)" {
   assert_identity_matches "1.29.0" "${WORKFLOW}@refs/heads/main"
   assert_identity_matches "2.1.0" "${WORKFLOW}@refs/heads/main"
 }
 
-@test "identity: admits the branch of the release being installed (1.30.0 on)" {
+@test "identity: admits the branch of the release being installed (1.30.1 to 1.33.1)" {
   assert_identity_matches "1.33.1" "${WORKFLOW}@refs/heads/release-v1.33.1"
 }
 
