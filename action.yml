@@ -85,7 +85,7 @@ inputs:
       Use an explicit version for reproducibility or latest to opt into the
       newest upstream release at runtime.
     required: false
-    default: '1.26.0'
+    default: '2.1.0'
   opengrep-checksum:
     description: >
       Optional SHA256 checksum for the Linux x86 CLI asset of that version
@@ -213,17 +213,17 @@ runs:
         # Additional safe flags validation
         if [ -n "${INPUTS_ADDITIONAL_SAFE_FLAGS}" ]; then
           # Define allowed safe flags
+          # Each of these is accepted by the default OpenGrep release. Not
+          # offered: --enable-metrics, --disable-metrics and --beta, which
+          # 1.26.0, 1.30.0 and 2.1.0 all refuse, and --legacy, which 2.1.0
+          # refuses.
           safe_flags=(
             "--matching-explanations"
             "--output-enclosing-context"
-            "--enable-metrics"
-            "--disable-metrics"
             "--max-memory"
             "--optimizations"
             "--no-rewrite-rule-ids"
             "--rewrite-rule-ids"
-            "--legacy"
-            "--beta"
             "--experimental"
             "--debug"
           )
@@ -342,8 +342,8 @@ runs:
         # on argv[0] and only exposes the `--config=` CLI when it is named
         # exactly `opengrep`, so the swap fails as a confusing bad-argument
         # error rather than a missing-file one.
-        DEFAULT_OPENGREP_VERSION="1.26.0"
-        DEFAULT_EXPECTED_SHA256="40c21299eeddabf743b856daa843d24f9d4a027130671cd45b3b21776fd9ab26"
+        DEFAULT_OPENGREP_VERSION="2.1.0"
+        DEFAULT_EXPECTED_SHA256="d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974"
         OPENGREP_VERSION="${INPUTS_OPENGREP_VERSION:-$DEFAULT_OPENGREP_VERSION}"
         EXPECTED_SHA256="${INPUTS_OPENGREP_CHECKSUM}"
         DOWNLOAD_URL=""

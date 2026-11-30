@@ -298,6 +298,30 @@ jobs:
         env:
           STEPS_FMT_OUTPUTS_RESULTS_FILE: ${{ steps.fmt.outputs.results-file }}
 
+      # On 1.26.0, the default before 2.1.0, the first of these inputs made
+      # OpenGrep write no JSON file and the second was an unknown option.
+      - name: Run scan with the experimental and minified-file inputs
+        id: options
+        uses: ./
+        with:
+          target: 'test-code/basic-format/src/'
+          patterns: 'test-code/basic-format/rules.yml'
+          output-format: 'json/sarif'
+          strict: 'false'
+          enable-experimental: 'true'
+          exclude-minified-files: 'true'
+          additional-safe-flags: '--matching-explanations --output-enclosing-context'
+
+      - name: Verify the options scan
+        run: |
+          set -euo pipefail
+          source tests/helpers/format-output-validation.sh
+          assert_format_json_finding "${STEPS_OPTIONS_OUTPUTS_JSON_FILE}"
+          assert_format_sarif_finding "${STEPS_OPTIONS_OUTPUTS_SARIF_FILE}"
+        env:
+          STEPS_OPTIONS_OUTPUTS_JSON_FILE: ${{ steps.options.outputs.json-file }}
+          STEPS_OPTIONS_OUTPUTS_SARIF_FILE: ${{ steps.options.outputs.sarif-file }}
+
       - name: Run scan with invalid output-format (expect failure)
         id: invalid
         uses: ./
@@ -316,10 +340,10 @@ jobs:
         env:
           STEPS_INVALID_OUTCOME: ${{ steps.invalid.outcome }}
 
-  # Install OpenGrep releases other than the pinned default, with the
-  # signature verified, and scan the basic fixture with each: a 1.x release
-  # signed from its release branch rather than main, and a 2.x release, whose
-  # Linux asset has another name. The default is covered by test-core.
+  # Install 1.x releases, with the signature verified, and scan the basic
+  # fixture with each: the last 1.x default, signed from main, and a release
+  # signed from its release branch. Both use the 1.x asset name. The 2.x
+  # default is covered by test-core.
   test-versions:
     name: OpenGrep ${{ matrix.version }}
     runs-on: ubuntu-latest
@@ -327,7 +351,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.33.1', '2.1.0']
+        version: ['1.26.0', '1.33.1']
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
