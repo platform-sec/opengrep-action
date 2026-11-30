@@ -316,6 +316,65 @@ jobs:
         env:
           STEPS_INVALID_OUTCOME: ${{ steps.invalid.outcome }}
 
+  # Install OpenGrep releases other than the pinned default, with the
+  # signature verified, and scan the basic fixture with each: a 1.x release
+  # signed from its release branch rather than main, and a 2.x release, whose
+  # Linux asset has another name. The default is covered by test-core.
+  test-versions:
+    name: OpenGrep ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    needs: [validate, lint, zizmor, test-unit]
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.33.1', '2.1.0']
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@b09bb98e06d4d774595224525879c09bc6e98c40
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Create basic-scan fixture
+        run: |
+          source tests/helpers/format-output-validation.sh
+          create_format_fixture test-code/basic-format
+
+      - name: Run basic scan
+        id: basic
+        uses: ./
+        with:
+          target: 'test-code/basic-format/src/'
+          patterns: 'test-code/basic-format/rules.yml'
+          output-format: 'json/sarif'
+          strict: 'false'
+          opengrep-version: ${{ matrix.version }}
+
+      - name: Verify the version and the outputs
+        run: |
+          set -euo pipefail
+          source tests/helpers/format-output-validation.sh
+          assert_format_json_finding "${STEPS_BASIC_OUTPUTS_JSON_FILE}"
+          assert_format_sarif_finding "${STEPS_BASIC_OUTPUTS_SARIF_FILE}"
+          [ "${STEPS_BASIC_OUTPUTS_FINDINGS_COUNT}" = "1" ] || {
+            echo "Expected 1 finding, got ${STEPS_BASIC_OUTPUTS_FINDINGS_COUNT}"
+            exit 1
+          }
+          scanned_with="$(jq -r '.version // empty' "${STEPS_BASIC_OUTPUTS_JSON_FILE}")"
+          [ "$scanned_with" = "${MATRIX_VERSION}" ] || {
+            echo "Expected a scan by OpenGrep ${MATRIX_VERSION}, got '${scanned_with}'"
+            exit 1
+          }
+        env:
+          MATRIX_VERSION: ${{ matrix.version }}
+          STEPS_BASIC_OUTPUTS_JSON_FILE: ${{ steps.basic.outputs.json-file }}
+          STEPS_BASIC_OUTPUTS_SARIF_FILE: ${{ steps.basic.outputs.sarif-file }}
+          STEPS_BASIC_OUTPUTS_FINDINGS_COUNT: ${{ steps.basic.outputs.findings-count }}
+
   # Hosted action-boundary tripwire: feed malicious payloads through the real
   # composite action using the GitHub runner directly. The local pytest suite
   # in tests/security/ keeps the stricter act/log-message checks for developer
@@ -586,7 +645,7 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [validate, lint, zizmor, test-unit, test-core, test-security, test-integration, test-performance, dogfood]
+    needs: [validate, lint, zizmor, test-unit, test-core, test-versions, test-security, test-integration, test-performance, dogfood]
     if: always()
     steps:
       - name: Harden Runner
@@ -605,6 +664,7 @@ jobs:
           echo "- zizmor:          ${NEEDS_ZIZMOR_RESULT}"
           echo "- Unit Tests:      ${NEEDS_TEST_UNIT_RESULT}"
           echo "- Core Tests:      ${NEEDS_TEST_CORE_RESULT}"
+          echo "- Versions:        ${NEEDS_TEST_VERSIONS_RESULT}"
           echo "- Security Tests:  ${NEEDS_TEST_SECURITY_RESULT}"
           echo "- Integration:     ${NEEDS_TEST_INTEGRATION_RESULT}"
           echo "- Performance:     ${NEEDS_TEST_PERFORMANCE_RESULT}"
@@ -618,6 +678,7 @@ jobs:
             "${NEEDS_ZIZMOR_RESULT}"
             "${NEEDS_TEST_UNIT_RESULT}"
             "${NEEDS_TEST_CORE_RESULT}"
+            "${NEEDS_TEST_VERSIONS_RESULT}"
             "${NEEDS_TEST_SECURITY_RESULT}"
           )
           OPTIONAL_JOBS=(
@@ -657,6 +718,8 @@ jobs:
           NEEDS_TEST_UNIT_RESULT: ${{ needs.test-unit.result }}
 
           NEEDS_TEST_CORE_RESULT: ${{ needs.test-core.result }}
+
+          NEEDS_TEST_VERSIONS_RESULT: ${{ needs.test-versions.result }}
 
           NEEDS_TEST_SECURITY_RESULT: ${{ needs.test-security.result }}
 

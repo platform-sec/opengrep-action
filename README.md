@@ -68,7 +68,7 @@ jobs:
 | `strict` | `true` | Return a non-zero exit code when findings exist. |
 | `baseline-commit` | | Git ref or commit hash for differential scans. |
 | `opengrep-version` | `1.26.0` | OpenGrep version to install. Use an explicit version for reproducibility or `latest` to opt into the newest release at runtime. |
-| `opengrep-checksum` | | Optional SHA256 checksum for the `opengrep_manylinux_x86` asset. |
+| `opengrep-checksum` | | Optional SHA256 checksum for the Linux x86 CLI asset of that version (`opengrep_manylinux_x86` in 1.x, `opengrep_linux_x86` from 2.0.0). |
 | `verify-signature` | `true` | Verify the Sigstore signature on the OpenGrep release asset. |
 
 See [`action.yml`](action.yml) for the full input list.
@@ -95,7 +95,14 @@ with:
 ```
 
 For the strongest override, provide the matching SHA256 checksum of that
-release's `opengrep_manylinux_x86` asset:
+release's Linux x86 CLI asset. Upstream renamed it in 2.0.0, and the action
+picks the name from the version:
+
+| OpenGrep | Asset |
+| --- | --- |
+| 1.x | `opengrep_manylinux_x86` |
+| 2.0.0 and later | `opengrep_linux_x86` |
+
 
 ```yaml
 with:
@@ -116,14 +123,26 @@ suppress it.
 
 ## Signature Verification
 
-The action installs the `opengrep_manylinux_x86` CLI asset, which upstream
-signs with Sigstore. By default the action installs `cosign` and verifies the
-signature against a pinned identity before installing the binary:
+The action installs the Linux x86 CLI asset, which upstream signs with
+Sigstore. By default the action installs `cosign` and verifies the signature
+before installing the binary. The certificate must come from this issuer and
+name upstream's release workflow, run either on `main` or on the branch of the
+release being installed:
 
 ```text
 identity: https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/main
+      or: https://github.com/opengrep/opengrep/.github/workflows/rolling-release.yml@refs/heads/release-v<version>
 issuer:   https://token.actions.githubusercontent.com
 ```
+
+Releases up to 1.30.0 were signed from `main`, 1.30.1 to 1.33.1 from a
+branch named for the release (`release-v1.33.1`), and 2.0.0 and 2.1.0 from
+`main` again. The action passes cosign an anchored expression that admits
+exactly these two refs for the version it installs, built by
+`opengrep_signing_identity_regexp` in
+[`scripts/validators.sh`](scripts/validators.sh). A certificate from another
+branch, workflow or repository, or from the branch of another release, is
+refused.
 
 This is a provenance check — it proves the binary came from OpenGrep's own
 release workflow, which a checksum cannot establish. The pinned SHA256 is kept

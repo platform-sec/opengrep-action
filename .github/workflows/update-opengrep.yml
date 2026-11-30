@@ -49,26 +49,34 @@ jobs:
           python3 - "$release_json" "$GITHUB_OUTPUT" <<'PY'
           import json
           import re
+          import subprocess
           import sys
           from pathlib import Path
 
           release_path = Path(sys.argv[1])
           output_path = Path(sys.argv[2])
           release = json.loads(release_path.read_text())
-          # Must match ASSET_NAME resolved by resolve_opengrep_asset() in
-          # scripts/validators.sh — the signed CLI asset, not opengrep-core.
-          asset_name = "opengrep_manylinux_x86"
 
           tag_name = release.get("tag_name", "")
           version = tag_name.removeprefix("v")
+          if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?", version):
+              raise SystemExit(f"Invalid OpenGrep release tag: {tag_name}")
+
+          # The same asset the action installs for this version: the signed
+          # CLI asset, not opengrep-core. Its name changed in 2.0.0, so ask
+          # resolve_opengrep_asset() instead of repeating the rule here.
+          asset_name = subprocess.run(
+              ["bash", "-c",
+               'source scripts/validators.sh && resolve_opengrep_asset Linux X64 "$1"',
+               "_", version],
+              check=True, capture_output=True, text=True,
+          ).stdout.strip()
+
           asset = next(
               (item for item in release.get("assets", [])
                if item.get("name") == asset_name),
               None,
           )
-
-          if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?", version):
-              raise SystemExit(f"Invalid OpenGrep release tag: {tag_name}")
 
           if not asset:
               raise SystemExit(f"Release asset not found: {asset_name}")
@@ -81,38 +89,43 @@ jobs:
           with output_path.open("a") as handle:
               handle.write(f"version={version}\n")
               handle.write(f"checksum={checksum}\n")
+              handle.write(f"asset={asset_name}\n")
           PY
 
-      - name: Verify Signing Identity Is Unchanged
+      - name: Verify Signing Identity Is Accepted
         shell: bash
         env:
           LATEST_VERSION: ${{ steps.latest.outputs.version }}
+          LATEST_ASSET: ${{ steps.latest.outputs.asset }}
         run: |
           set -euo pipefail
 
-          # action.yml pins the Sigstore identity it will accept. If upstream
-          # renames or moves its release workflow the pin stops matching and
-          # every consumer's scan fails, so surface the drift here instead.
-          expected=$(grep -oP '(?<=^        COSIGN_IDENTITY=")[^"]+' action.yml)
+          # The action accepts the identity opengrep_signing_identity_regexp()
+          # derives for a version. If upstream renames or moves its release
+          # workflow, the expression stops matching and every consumer's scan
+          # fails, so surface the drift here instead.
+          # shellcheck source=scripts/validators.sh
+          source scripts/validators.sh
+          expected="$(opengrep_signing_identity_regexp "$LATEST_VERSION")"
 
           cert=$(mktemp)
           curl -fsSL -o "$cert" \
-            "https://github.com/opengrep/opengrep/releases/download/v${LATEST_VERSION}/opengrep_manylinux_x86.cert"
+            "https://github.com/opengrep/opengrep/releases/download/v${LATEST_VERSION}/${LATEST_ASSET}.cert"
 
           actual=$(base64 -d "$cert" \
             | openssl x509 -noout -ext subjectAltName \
             | grep -oE 'URI:\S+' \
             | cut -d: -f2-)
 
-          if [ "$actual" != "$expected" ]; then
-            printf 'Error: OpenGrep signing identity changed.\n' >&2
-            printf '  action.yml pins: %s\n' "$expected" >&2
+          if ! [[ "$actual" =~ $expected ]]; then
+            printf 'Error: OpenGrep signing identity is not one the action accepts.\n' >&2
+            printf '  action accepts: %s\n' "$expected" >&2
             printf '  release v%s uses: %s\n' "$LATEST_VERSION" "$actual" >&2
-            printf 'Update COSIGN_IDENTITY in action.yml before bumping.\n' >&2
+            printf 'Update opengrep_signing_identity_regexp in scripts/validators.sh before bumping.\n' >&2
             exit 1
           fi
 
-          printf 'Signing identity unchanged: %s\n' "$actual"
+          printf 'Signing identity accepted: %s\n' "$actual"
 
       - name: Update Pinned Version
         id: update
@@ -202,6 +215,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           LATEST_VERSION: ${{ steps.latest.outputs.version }}
           LATEST_CHECKSUM: ${{ steps.latest.outputs.checksum }}
+          LATEST_ASSET: ${{ steps.latest.outputs.asset }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
@@ -270,11 +284,12 @@ jobs:
           Updates the default OpenGrep release used by this action.
 
           - OpenGrep version: v${LATEST_VERSION}
-          - \`opengrep_manylinux_x86\` checksum: \`${LATEST_CHECKSUM}\`
+          - \`${LATEST_ASSET}\` checksum: \`${LATEST_CHECKSUM}\`
 
           The checksum above is verified before installation, and the asset's
-          Sigstore signature is checked against the identity pinned in
-          \`action.yml\` — which this workflow confirmed is unchanged.
+          Sigstore signature is checked against the identity the action
+          derives for this version, which this workflow confirmed the release
+          certificate names.
           EOF
           )
 
