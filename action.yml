@@ -310,6 +310,11 @@ runs:
         INPUTS_OPENGREP_CHECKSUM: ${{ inputs.opengrep-checksum }}
         INPUTS_VERIFY_SIGNATURE: ${{ inputs.verify-signature }}
         INPUTS_DISABLE_VERSION_CHECK: ${{ inputs.disable-version-check }}
+        # The job's own token, used only for the api.github.com calls below
+        # (see opengrep_api_get in scripts/validators.sh). Empty anywhere but
+        # github.com, so a GitHub Enterprise Server token never leaves its
+        # server.
+        OPENGREP_API_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
       run: |
         set -euo pipefail
 
@@ -375,10 +380,7 @@ runs:
           fi
 
           printf 'Resolving OpenGrep release metadata...\n'
-          curl -fsSL \
-            -H "Accept: application/vnd.github+json" \
-            -o release.json \
-            "$RELEASE_API_URL"
+          opengrep_api_get release.json "$RELEASE_API_URL" "${OPENGREP_CURL_RETRY[@]}"
 
           RESOLVED_VERSION=$(jq -r '.tag_name // empty' release.json)
           if [ -z "$RESOLVED_VERSION" ]; then
@@ -421,7 +423,7 @@ runs:
         fi
 
         printf 'Downloading OpenGrep v%s (%s)...\n' "$OPENGREP_VERSION" "$ASSET_NAME"
-        curl -fsSL -o opengrep-asset "$DOWNLOAD_URL"
+        opengrep_download opengrep-asset "$DOWNLOAD_URL"
 
         # Verify checksum - fail hard if no tool is available.
         # The pinned checksum is the integrity gate: it is reviewed at commit
@@ -450,8 +452,8 @@ runs:
           COSIGN_IDENTITY_REGEXP="$(opengrep_signing_identity_regexp "$OPENGREP_VERSION")"
 
           printf 'Verifying OpenGrep release signature...\n'
-          curl -fsSL -o opengrep-asset.sig "$RELEASE_BASE_URL/$ASSET_NAME.sig"
-          curl -fsSL -o opengrep-asset.cert "$RELEASE_BASE_URL/$ASSET_NAME.cert"
+          opengrep_download opengrep-asset.sig "$RELEASE_BASE_URL/$ASSET_NAME.sig"
+          opengrep_download opengrep-asset.cert "$RELEASE_BASE_URL/$ASSET_NAME.cert"
 
           cosign verify-blob \
             --certificate opengrep-asset.cert \
@@ -496,10 +498,10 @@ runs:
           && [ "${INPUTS_OPENGREP_VERSION}" != "latest" ] \
           && command -v jq >/dev/null; then
           LATEST_VERSION=""
-          if curl -fsSL --max-time 10 \
-            -H "Accept: application/vnd.github+json" \
-            -o latest-release.json \
-            "https://api.github.com/repos/opengrep/opengrep/releases/latest" 2>/dev/null; then
+          # Best effort, so no retries: one 10-second try at most.
+          if opengrep_api_get latest-release.json \
+            "https://api.github.com/repos/opengrep/opengrep/releases/latest" \
+            --max-time 10 2>/dev/null; then
             LATEST_VERSION="$(jq -r '(.tag_name // "") | sub("^v"; "")' latest-release.json 2>/dev/null || printf '')"
           fi
           if [ -n "$LATEST_VERSION" ] && [ "$LATEST_VERSION" != "$OPENGREP_VERSION" ]; then

@@ -228,6 +228,54 @@ opengrep_signing_identity_regexp() {
   printf '^https://github[.]com/opengrep/opengrep/[.]github/workflows/rolling-release[.]yml@refs/heads/(main|release-v%s)$\n' "$escaped"
 }
 
+# Fetch helpers for the install step.
+#
+# GitHub's release hosts fail now and then for a few seconds: an anonymous
+# API call refused with 403 when the runner's IP has spent its rate limit, or
+# a release asset answered with a nonstandard status such as 618. Retrying
+# cannot change what gets installed, because every asset is checked against a
+# SHA256 checksum and, by default, a Sigstore signature afterwards.
+#
+# curl's plain --retry only retries timeouts and 408/429/5xx, so
+# --retry-all-errors is what covers the cases above. The cost is that a real
+# 404 (a version that does not exist) fails after about 7 seconds of backoff
+# instead of at once.
+OPENGREP_CURL_RETRY=(--retry 3 --retry-all-errors)
+
+# Download a release file, retrying transient failures.
+#
+# Usage: opengrep_download <output-file> <url>
+opengrep_download() {
+  curl "${OPENGREP_CURL_RETRY[@]}" -fsSL -o "$1" "$2"
+}
+
+# GET a GitHub REST API URL into a file.
+#
+# When OPENGREP_API_TOKEN is set it is sent as a bearer token, so the call
+# draws on the job's rate limit instead of the 60-an-hour anonymous limit that
+# every job behind the runner's IP shares. The header is handed to curl
+# through a file descriptor, so the token never appears in curl's argv.
+# Extra arguments are passed to curl as they are (for example a timeout, or
+# "${OPENGREP_CURL_RETRY[@]}").
+#
+# Usage: opengrep_api_get <output-file> <url> [<curl option>...]
+opengrep_api_get() {
+  local out="$1"
+  local url="$2"
+  shift 2
+
+  if [ -n "${OPENGREP_API_TOKEN:-}" ]; then
+    curl -fsSL "$@" \
+      -H "Accept: application/vnd.github+json" \
+      -H @<(printf 'Authorization: Bearer %s\n' "$OPENGREP_API_TOKEN") \
+      -o "$out" "$url"
+  else
+    curl -fsSL "$@" \
+      -H "Accept: application/vnd.github+json" \
+      -o "$out" "$url"
+  fi
+}
+
 # SHA256 validator for user-supplied OpenGrep release checksums.
 validate_sha256() {
   local name="$1"

@@ -115,6 +115,15 @@ resolves the checksum from OpenGrep release metadata before downloading the
 asset. `opengrep-version: latest` is supported as an explicit opt-in and logs a
 warning because it is not reproducible across workflow runs.
 
+On github.com, the action sends the job's `GITHUB_TOKEN` with its calls to
+`api.github.com`. Those calls are the release metadata lookup and the version
+check. With the token, a lookup counts against the repository's rate limit,
+not the anonymous limit of 60 calls an hour that every job on the same runner
+IP shares. Reading a public release needs no permissions, so `permissions:
+{}` is enough. On GitHub Enterprise Server the token is not sent, and the calls
+stay anonymous. Every download from GitHub is retried up to three times before
+the step fails.
+
 The pinned default is kept current by
 [`update-opengrep.yml`](.github/workflows/update-opengrep.yml), which opens a
 reviewable PR when upstream publishes a release. When the pin trails upstream
