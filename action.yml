@@ -63,6 +63,19 @@ inputs:
     description: 'Enable experimental features'
     required: false
     default: 'false'
+  enable-interfile:
+    description: >
+      Run cross-file taint analysis for the rules that opt into it
+      (`interfile: true` in a rule's options). Without it, OpenGrep runs
+      those rules one file at a time. Needs OpenGrep 2.0.0 or later.
+    required: false
+    default: 'false'
+  interfile-timeout:
+    description: >
+      Seconds the cross-file analysis of a rule may run, when
+      enable-interfile is true. 0 removes the limit. Maximum 10800.
+    required: false
+    default: '600'
   dataflow-traces:
     description: 'Enable dataflow traces'
     required: false
@@ -139,6 +152,8 @@ runs:
         INPUTS_VERBOSE: ${{ inputs.verbose }}
         INPUTS_STRICT: ${{ inputs.strict }}
         INPUTS_ENABLE_EXPERIMENTAL: ${{ inputs.enable-experimental }}
+        INPUTS_ENABLE_INTERFILE: ${{ inputs.enable-interfile }}
+        INPUTS_INTERFILE_TIMEOUT: ${{ inputs.interfile-timeout }}
         INPUTS_DATAFLOW_TRACES: ${{ inputs.dataflow-traces }}
         INPUTS_FORCE_COLOR: ${{ inputs.force-color }}
         INPUTS_EXCLUDE_MINIFIED_FILES: ${{ inputs.exclude-minified-files }}
@@ -188,6 +203,7 @@ runs:
         validate_numeric "max-target-bytes" "${INPUTS_MAX_TARGET_BYTES}" || exit 1
         validate_numeric "timeout" "${INPUTS_TIMEOUT}" || exit 1
         validate_numeric "jobs" "${INPUTS_JOBS}" || exit 1
+        validate_numeric "interfile-timeout" "${INPUTS_INTERFILE_TIMEOUT}" || exit 1
 
         # Validate output format
         validate_enum "output-format" "${INPUTS_OUTPUT_FORMAT}" \
@@ -197,6 +213,7 @@ runs:
         validate_boolean "verbose" "${INPUTS_VERBOSE}" || exit 1
         validate_boolean "strict" "${INPUTS_STRICT}" || exit 1
         validate_boolean "enable-experimental" "${INPUTS_ENABLE_EXPERIMENTAL}" || exit 1
+        validate_boolean "enable-interfile" "${INPUTS_ENABLE_INTERFILE}" || exit 1
         validate_boolean "dataflow-traces" "${INPUTS_DATAFLOW_TRACES}" || exit 1
         validate_boolean "force-color" "${INPUTS_FORCE_COLOR}" || exit 1
         validate_boolean "exclude-minified-files" "${INPUTS_EXCLUDE_MINIFIED_FILES}" || exit 1
@@ -486,6 +503,7 @@ runs:
         # same under any name. It is installed as `opengrep` for readable logs.
         install -m 755 opengrep-asset "$INSTALL_DIR/opengrep"
         printf 'opengrep-bin=%s\n' "$INSTALL_DIR/opengrep" >> "$GITHUB_OUTPUT"
+        printf 'opengrep-version=%s\n' "$OPENGREP_VERSION" >> "$GITHUB_OUTPUT"
 
         # Verify installation
         INSTALLED_VERSION="$("$INSTALL_DIR/opengrep" --version)"
@@ -700,6 +718,18 @@ runs:
           OPENGREP_ARGS+=("--exclude-minified-files")
         fi
 
+        # Cross-file taint analysis. The version check runs here, not during
+        # input validation, because "latest" is only resolved at install.
+        if [ "${INPUTS_ENABLE_INTERFILE}" = "true" ]; then
+          # shellcheck source=scripts/validators.sh
+          source "${GITHUB_ACTION_PATH}/scripts/validators.sh"
+          opengrep_supports_interfile "${STEPS_INSTALL_OUTPUTS_OPENGREP_VERSION}" || exit 1
+          OPENGREP_ARGS+=("--enable-interfile")
+          if [ -n "${INPUTS_INTERFILE_TIMEOUT}" ]; then
+            OPENGREP_ARGS+=("--interfile-timeout=${INPUTS_INTERFILE_TIMEOUT}")
+          fi
+        fi
+
         # Add baseline commit if specified
         if [ -n "${INPUTS_BASELINE_COMMIT}" ]; then
           OPENGREP_ARGS+=("--baseline-commit=${INPUTS_BASELINE_COMMIT}")
@@ -733,6 +763,9 @@ runs:
         INPUTS_DATAFLOW_TRACES: ${{ inputs.dataflow-traces }}
         INPUTS_FORCE_COLOR: ${{ inputs.force-color }}
         INPUTS_EXCLUDE_MINIFIED_FILES: ${{ inputs.exclude-minified-files }}
+        INPUTS_ENABLE_INTERFILE: ${{ inputs.enable-interfile }}
+        INPUTS_INTERFILE_TIMEOUT: ${{ inputs.interfile-timeout }}
+        STEPS_INSTALL_OUTPUTS_OPENGREP_VERSION: ${{ steps.install.outputs.opengrep-version }}
         INPUTS_BASELINE_COMMIT: ${{ inputs.baseline-commit }}
         INPUTS_ADDITIONAL_SAFE_FLAGS: ${{ inputs.additional-safe-flags }}
 

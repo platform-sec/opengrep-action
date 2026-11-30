@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+---
+# A taint rule that opts into cross-file analysis. Its source and sink sit in
+# different files under src/, so OpenGrep reports the flow only when it runs
+# with --enable-interfile (the action's enable-interfile input).
+rules:
+  - id: interfile-command-injection
+    mode: taint
+    options:
+      interfile: true
+    pattern-sources:
+      - pattern: input(...)
+    pattern-sinks:
+      - pattern: os.system(...)
+    message: User input reaches os.system() through another module
+    languages: [python]
+    severity: ERROR

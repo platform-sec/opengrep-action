@@ -5,6 +5,7 @@
 #   max-target-bytes: 0..1073741824 (1 GB)
 #   timeout:          0..3600       (1 hour)
 #   jobs:             0..16
+#   interfile-timeout: 0..10800     (3 hours; 0 means no limit)
 
 load helpers
 
@@ -130,6 +131,22 @@ load helpers
 
 @test "validate_numeric jobs: rejects 100" {
   assert_rejects validate_numeric "jobs" "100" -- "jobs too large"
+}
+
+@test "validate_numeric interfile-timeout: accepts 0 (no limit)" {
+  assert_accepts validate_numeric "interfile-timeout" "0"
+}
+
+@test "validate_numeric interfile-timeout: accepts 10800" {
+  assert_accepts validate_numeric "interfile-timeout" "10800"
+}
+
+@test "validate_numeric interfile-timeout: rejects 10801" {
+  assert_rejects validate_numeric "interfile-timeout" "10801" -- "interfile-timeout too large (max 10800 seconds)"
+}
+
+@test "validate_numeric interfile-timeout: rejects a negative value" {
+  assert_rejects validate_numeric "interfile-timeout" "-1" -- "positive integer"
 }
 
 # -----------------------------------------------------------------------------
