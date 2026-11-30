@@ -193,12 +193,8 @@ Things to know before turning it on:
   more memory. OpenGrep sets no time limit by default, so the action passes
   `interfile-timeout`. To cap memory as well, pass `--max-memory=<MiB>` in
   `additional-safe-flags`.
-- OpenGrep (2.1.0) leaves files under a `test/` or `tests/` directory out of
-  the graph, even when they are the scan target, and rules that opt into
-  interfile then skip those files altogether. A flow inside a single file there
-  that such a rule finds without `enable-interfile` is not reported with it.
-  OpenGrep logs an `absent from the interfile graph` warning naming the files.
-  Other rules are unaffected.
+- Rules that opt into interfile skip files under `test/` and `tests/`
+  directories (OpenGrep 2.1.0 logs `absent from the interfile graph`).
 
 ## Outputs
 

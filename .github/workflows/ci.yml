@@ -452,6 +452,13 @@ jobs:
           STEPS_BASIC_OUTPUTS_SARIF_FILE: ${{ steps.basic.outputs.sarif-file }}
           STEPS_BASIC_OUTPUTS_FINDINGS_COUNT: ${{ steps.basic.outputs.findings-count }}
 
+      # OpenGrep 1.x would also fail on --enable-interfile by itself, so a
+      # failed step alone does not show the action refused it. The configure
+      # step creates opengrep-results/ and writes opengrep-args.txt last: a
+      # refusal leaves the directory without the file.
+      - name: Clear the earlier scan's arguments
+        run: rm -rf opengrep-results
+
       - name: Run with enable-interfile (expect failure before 2.0.0)
         id: interfile-1x
         uses: ./
@@ -465,10 +472,18 @@ jobs:
           disable-version-check: 'true'
           enable-interfile: 'true'
 
-      - name: Verify enable-interfile was refused
+      - name: Verify the action refused enable-interfile
         run: |
           [ "${STEPS_INTERFILE_1X_OUTCOME}" = "failure" ] || {
             echo "Expected enable-interfile to fail on OpenGrep ${MATRIX_VERSION}, got ${STEPS_INTERFILE_1X_OUTCOME}"
+            exit 1
+          }
+          [ -d opengrep-results ] || {
+            echo "The configure step never ran, so the failure came from an earlier step"
+            exit 1
+          }
+          [ ! -e opengrep-results/opengrep-args.txt ] || {
+            echo "Scan arguments were written, so OpenGrep refused the flag, not the action"
             exit 1
           }
         env:
