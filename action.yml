@@ -76,7 +76,10 @@ inputs:
     required: false
     default: 'false'
   disable-version-check:
-    description: 'Disable version checking'
+    description: >
+      Skip the notice the action logs when the installed OpenGrep version
+      trails the latest upstream release. OpenGrep itself never checks for
+      a newer version, so nothing is passed to it.
     required: false
     default: 'false'
   opengrep-version:
@@ -695,10 +698,6 @@ runs:
           OPENGREP_ARGS+=("--exclude-minified-files")
         fi
 
-        if [ "${INPUTS_DISABLE_VERSION_CHECK}" = "true" ]; then
-          OPENGREP_ARGS+=("--disable-version-check")
-        fi
-
         # Add baseline commit if specified
         if [ -n "${INPUTS_BASELINE_COMMIT}" ]; then
           OPENGREP_ARGS+=("--baseline-commit=${INPUTS_BASELINE_COMMIT}")
@@ -732,7 +731,6 @@ runs:
         INPUTS_DATAFLOW_TRACES: ${{ inputs.dataflow-traces }}
         INPUTS_FORCE_COLOR: ${{ inputs.force-color }}
         INPUTS_EXCLUDE_MINIFIED_FILES: ${{ inputs.exclude-minified-files }}
-        INPUTS_DISABLE_VERSION_CHECK: ${{ inputs.disable-version-check }}
         INPUTS_BASELINE_COMMIT: ${{ inputs.baseline-commit }}
         INPUTS_ADDITIONAL_SAFE_FLAGS: ${{ inputs.additional-safe-flags }}
 
