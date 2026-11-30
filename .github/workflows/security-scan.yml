@@ -99,7 +99,9 @@ jobs:
           enable-experimental: 'true'
           dataflow-traces: 'true'
           exclude-minified-files: 'true'
-          additional-safe-flags: '--matching-explanations --output-enclosing-context'
+          # --output-enclosing-context is left out: it only affects JSON and
+          # some text skins, and OpenGrep warns that it has no effect here.
+          additional-safe-flags: '--matching-explanations'
         continue-on-error: true  # Don't fail the workflow if issues are found
 
       # Example of conditional upload (only on main branch)
