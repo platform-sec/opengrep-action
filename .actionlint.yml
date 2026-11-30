@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-
+---
 shellcheck:
   # Disable SC2086: Double quote to prevent globbing and word splitting
   # These are false positives in quoted heredocs and acceptable usage

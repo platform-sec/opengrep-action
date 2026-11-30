@@ -141,8 +141,11 @@ jobs:
       - name: Lint YAML files
         run: |
           echo "🔍 Linting YAML files..."
-          find . \( -name "*.yml" -o -name "*.yaml" \) -print0 | \
-            xargs -0 yamllint -d relaxed
+          # Uses .yamllint.yml. The bats submodule is upstream's code, and
+          # its YAML follows upstream's rules.
+          find . -path ./tests/unit/bats -prune -o \
+            \( -name "*.yml" -o -name "*.yaml" \) -print0 | \
+            xargs -0 yamllint --strict
 
       - name: Lint shell scripts
         run: |
@@ -310,6 +313,9 @@ jobs:
           strict: 'false'
           enable-experimental: 'true'
           exclude-minified-files: 'true'
+          # Expected warning: the action runs OpenGrep once per format, and on
+          # the SARIF pass OpenGrep says --output-enclosing-context has no
+          # effect. The JSON pass is the one this flag is here for.
           additional-safe-flags: '--matching-explanations --output-enclosing-context'
 
       - name: Verify the options scan
@@ -377,6 +383,9 @@ jobs:
           output-format: 'json/sarif'
           strict: 'false'
           opengrep-version: ${{ matrix.version }}
+          # These versions trail upstream on purpose, so the action's
+          # "pinned; upstream latest is" notice says nothing new here.
+          disable-version-check: 'true'
 
       - name: Verify the version and the outputs
         run: |
@@ -530,6 +539,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: integration-test-results
           path: |
             ${{ steps.integration.outputs.json-file }}
@@ -598,6 +608,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: performance-test-results
           path: ${{ steps.perf.outputs.json-file }}
           retention-days: 30
@@ -659,6 +670,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: self-test-results
           path: |
             ${{ steps.self-test.outputs.json-file }}
@@ -669,7 +681,17 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [validate, lint, zizmor, test-unit, test-core, test-versions, test-security, test-integration, test-performance, dogfood]
+    needs:
+      - validate
+      - lint
+      - zizmor
+      - test-unit
+      - test-core
+      - test-versions
+      - test-security
+      - test-integration
+      - test-performance
+      - dogfood
     if: always()
     steps:
       - name: Harden Runner
