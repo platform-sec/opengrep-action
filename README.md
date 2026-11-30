@@ -67,7 +67,7 @@ jobs:
 | `jobs` | | Number of parallel jobs. |
 | `strict` | `true` | Return a non-zero exit code when findings exist. |
 | `baseline-commit` | | Git ref or commit hash for differential scans. |
-| `opengrep-version` | `1.26.0` | OpenGrep version to install. Use an explicit version for reproducibility or `latest` to opt into the newest release at runtime. |
+| `opengrep-version` | `2.1.0` | OpenGrep version to install. Use an explicit version for reproducibility or `latest` to opt into the newest release at runtime. |
 | `opengrep-checksum` | | Optional SHA256 checksum for the Linux x86 CLI asset of that version (`opengrep_manylinux_x86` in 1.x, `opengrep_linux_x86` from 2.0.0). |
 | `verify-signature` | `true` | Verify the Sigstore signature on the OpenGrep release asset. |
 
@@ -106,8 +106,8 @@ picks the name from the version:
 
 ```yaml
 with:
-  opengrep-version: '1.26.0'
-  opengrep-checksum: '40c21299eeddabf743b856daa843d24f9d4a027130671cd45b3b21776fd9ab26'
+  opengrep-version: '2.1.0'
+  opengrep-checksum: 'd6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974'
 ```
 
 If `opengrep-checksum` is omitted for a non-default version, the action
