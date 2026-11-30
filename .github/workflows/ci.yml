@@ -313,6 +313,9 @@ jobs:
           strict: 'false'
           enable-experimental: 'true'
           exclude-minified-files: 'true'
+          # Expected warning: the action runs OpenGrep once per format, and on
+          # the SARIF pass OpenGrep says --output-enclosing-context has no
+          # effect. The JSON pass is the one this flag is here for.
           additional-safe-flags: '--matching-explanations --output-enclosing-context'
 
       - name: Verify the options scan
@@ -380,6 +383,9 @@ jobs:
           output-format: 'json/sarif'
           strict: 'false'
           opengrep-version: ${{ matrix.version }}
+          # These versions trail upstream on purpose, so the action's
+          # "pinned; upstream latest is" notice says nothing new here.
+          disable-version-check: 'true'
 
       - name: Verify the version and the outputs
         run: |
@@ -533,6 +539,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: integration-test-results
           path: |
             ${{ steps.integration.outputs.json-file }}
@@ -601,6 +608,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: performance-test-results
           path: ${{ steps.perf.outputs.json-file }}
           retention-days: 30
@@ -662,6 +670,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          if-no-files-found: ignore  # the scan step fails first when outputs are missing
           name: self-test-results
           path: |
             ${{ steps.self-test.outputs.json-file }}
