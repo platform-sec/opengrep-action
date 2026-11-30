@@ -141,8 +141,11 @@ jobs:
       - name: Lint YAML files
         run: |
           echo "🔍 Linting YAML files..."
-          find . \( -name "*.yml" -o -name "*.yaml" \) -print0 | \
-            xargs -0 yamllint -d relaxed
+          # Uses .yamllint.yml. The bats submodule is upstream's code, and
+          # its YAML follows upstream's rules.
+          find . -path ./tests/unit/bats -prune -o \
+            \( -name "*.yml" -o -name "*.yaml" \) -print0 | \
+            xargs -0 yamllint --strict
 
       - name: Lint shell scripts
         run: |
@@ -669,7 +672,17 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [validate, lint, zizmor, test-unit, test-core, test-versions, test-security, test-integration, test-performance, dogfood]
+    needs:
+      - validate
+      - lint
+      - zizmor
+      - test-unit
+      - test-core
+      - test-versions
+      - test-security
+      - test-integration
+      - test-performance
+      - dogfood
     if: always()
     steps:
       - name: Harden Runner

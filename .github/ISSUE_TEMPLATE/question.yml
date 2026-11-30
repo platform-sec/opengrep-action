@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-
+---
 name: Question
 description: Ask a question about this project
 title: "[Question]: "
@@ -68,7 +68,9 @@ body:
     id: code-examples
     attributes:
       label: Code Examples (if applicable)
-      description: If your question involves code, please share relevant examples. This will be automatically formatted into code, so no need for backticks.
+      description: >-
+        If your question involves code, please share relevant examples. This
+        will be automatically formatted into code, so no need for backticks.
       render: yaml
 
   - type: dropdown
