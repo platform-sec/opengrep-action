@@ -106,6 +106,12 @@ validate_numeric() {
         return 1
       fi
       ;;
+    "interfile-timeout")
+      if [ "$value" -gt 10800 ]; then  # 3 hours; 0 means no limit
+        printf 'Error: interfile-timeout too large (max 10800 seconds)\n'
+        return 1
+      fi
+      ;;
   esac
 
   return 0
@@ -226,6 +232,28 @@ opengrep_signing_identity_regexp() {
 
   local escaped="${version//./\\.}"
   printf '^https://github[.]com/opengrep/opengrep/[.]github/workflows/rolling-release[.]yml@refs/heads/(main|release-v%s)$\n' "$escaped"
+}
+
+# Succeed when an OpenGrep version can run cross-file taint analysis.
+#
+# --enable-interfile arrived in OpenGrep 2.0.0. 1.x refuses it as an unknown
+# option, which would fail the scan with a confusing usage error, so the
+# action checks first and says why.
+#
+# Usage: opengrep_supports_interfile <opengrep-version>
+opengrep_supports_interfile() {
+  local version="${1:-}"
+  version="${version#v}"
+
+  if ! [[ "$version" =~ ^([0-9]+)[.][0-9]+[.][0-9]+([-][A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
+    printf 'Error: Cannot tell whether OpenGrep version %s supports enable-interfile\n' "${version:-<empty>}" >&2
+    return 1
+  fi
+
+  if [ "$((10#${BASH_REMATCH[1]}))" -lt 2 ]; then
+    printf 'Error: enable-interfile needs OpenGrep 2.0.0 or later, but %s is installed\n' "$version" >&2
+    return 1
+  fi
 }
 
 # Fetch helpers for the install step.

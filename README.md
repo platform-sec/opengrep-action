@@ -65,6 +65,8 @@ jobs:
 | `exclude` | | Exclude glob patterns. |
 | `timeout` | | Per-rule timeout, in seconds. |
 | `jobs` | | Number of parallel jobs. |
+| `enable-interfile` | `false` | Cross-file taint analysis for rules that opt into it. OpenGrep 2.0.0 or later. See [Cross-File Analysis](#cross-file-analysis). |
+| `interfile-timeout` | `600` | Seconds the cross-file analysis of a rule may run. `0` removes the limit. |
 | `strict` | `true` | Return a non-zero exit code when findings exist. |
 | `baseline-commit` | | Git ref or commit hash for differential scans. |
 | `opengrep-version` | `2.1.0` | OpenGrep version to install. Use an explicit version for reproducibility or `latest` to opt into the newest release at runtime. |
@@ -165,6 +167,34 @@ On a runner that cannot reach them, disable it explicitly:
 with:
   verify-signature: false
 ```
+
+## Cross-File Analysis
+
+By default OpenGrep runs every rule one file at a time, so a taint rule misses
+a flow whose source is in one file and whose sink is in another. Rules can opt
+into cross-file analysis with `interfile: true` (or `taint_interfile: true`)
+under `options`, and `enable-interfile` turns it on for those rules:
+
+```yaml
+with:
+  enable-interfile: true
+  interfile-timeout: 900  # seconds per rule, 600 by default, 0 for no limit
+```
+
+Without it, OpenGrep 2.x logs `interfile mode not enabled` and lists the rules
+it ran per file. Some rules in the `auto` ruleset are among them.
+
+Things to know before turning it on:
+
+- It needs OpenGrep 2.0.0 or later. On a 1.x `opengrep-version` the action
+  fails with a message naming the installed version, since OpenGrep 1.x has no
+  such option.
+- OpenGrep builds a call graph of the project, so scans take longer and use
+  more memory. OpenGrep sets no time limit by default, so the action passes
+  `interfile-timeout`. To cap memory as well, pass `--max-memory=<MiB>` in
+  `additional-safe-flags`.
+- Rules that opt into interfile skip files under `test/` and `tests/`
+  directories (OpenGrep 2.1.0 logs `absent from the interfile graph`).
 
 ## Outputs
 

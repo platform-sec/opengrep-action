@@ -328,6 +328,50 @@ jobs:
           STEPS_OPTIONS_OUTPUTS_JSON_FILE: ${{ steps.options.outputs.json-file }}
           STEPS_OPTIONS_OUTPUTS_SARIF_FILE: ${{ steps.options.outputs.sarif-file }}
 
+      # The fixture's taint source and sink sit in different files, so the
+      # flow is found only with enable-interfile. It lives under test-code/
+      # because OpenGrep leaves files under test/ and tests/ out of its interfile
+      # graph, and interfile rules then skip them.
+      - name: Run the interfile fixture per file
+        id: per-file
+        uses: ./
+        with:
+          target: 'test-code/interfile/src/'
+          patterns: 'test-code/interfile/rules.yml'
+          output-format: 'json'
+          strict: 'false'
+
+      - name: Run the interfile fixture with enable-interfile
+        id: interfile
+        uses: ./
+        with:
+          target: 'test-code/interfile/src/'
+          patterns: 'test-code/interfile/rules.yml'
+          output-format: 'json'
+          strict: 'false'
+          enable-interfile: 'true'
+
+      - name: Verify only the interfile scan finds the cross-file flow
+        run: |
+          set -euo pipefail
+          [ "${STEPS_PER_FILE_OUTPUTS_FINDINGS_COUNT}" = "0" ] || {
+            echo "Expected no findings per file, got ${STEPS_PER_FILE_OUTPUTS_FINDINGS_COUNT}"
+            exit 1
+          }
+          [ "${STEPS_INTERFILE_OUTPUTS_FINDINGS_COUNT}" = "1" ] || {
+            echo "Expected 1 interfile finding, got ${STEPS_INTERFILE_OUTPUTS_FINDINGS_COUNT}"
+            exit 1
+          }
+          found="$(jq -r '.results[0] | "\(.path):\(.start.line)"' "${STEPS_INTERFILE_OUTPUTS_JSON_FILE}")"
+          [ "$found" = "test-code/interfile/src/runner.py:9" ] || {
+            echo "Expected the finding at test-code/interfile/src/runner.py:9, got $found"
+            exit 1
+          }
+        env:
+          STEPS_PER_FILE_OUTPUTS_FINDINGS_COUNT: ${{ steps.per-file.outputs.findings-count }}
+          STEPS_INTERFILE_OUTPUTS_FINDINGS_COUNT: ${{ steps.interfile.outputs.findings-count }}
+          STEPS_INTERFILE_OUTPUTS_JSON_FILE: ${{ steps.interfile.outputs.json-file }}
+
       - name: Run scan with invalid output-format (expect failure)
         id: invalid
         uses: ./
@@ -407,6 +451,44 @@ jobs:
           STEPS_BASIC_OUTPUTS_JSON_FILE: ${{ steps.basic.outputs.json-file }}
           STEPS_BASIC_OUTPUTS_SARIF_FILE: ${{ steps.basic.outputs.sarif-file }}
           STEPS_BASIC_OUTPUTS_FINDINGS_COUNT: ${{ steps.basic.outputs.findings-count }}
+
+      # OpenGrep 1.x would also fail on --enable-interfile by itself, so a
+      # failed step alone does not show the action refused it. The configure
+      # step creates opengrep-results/ and writes opengrep-args.txt last: a
+      # refusal leaves the directory without the file.
+      - name: Clear the earlier scan's arguments
+        run: rm -rf opengrep-results
+
+      - name: Run with enable-interfile (expect failure before 2.0.0)
+        id: interfile-1x
+        uses: ./
+        continue-on-error: true
+        with:
+          target: 'test-code/basic-format/src/'
+          patterns: 'test-code/basic-format/rules.yml'
+          output-format: 'json'
+          strict: 'false'
+          opengrep-version: ${{ matrix.version }}
+          disable-version-check: 'true'
+          enable-interfile: 'true'
+
+      - name: Verify the action refused enable-interfile
+        run: |
+          [ "${STEPS_INTERFILE_1X_OUTCOME}" = "failure" ] || {
+            echo "Expected enable-interfile to fail on OpenGrep ${MATRIX_VERSION}, got ${STEPS_INTERFILE_1X_OUTCOME}"
+            exit 1
+          }
+          [ -d opengrep-results ] || {
+            echo "The configure step never ran, so the failure came from an earlier step"
+            exit 1
+          }
+          [ ! -e opengrep-results/opengrep-args.txt ] || {
+            echo "Scan arguments were written, so OpenGrep refused the flag, not the action"
+            exit 1
+          }
+        env:
+          MATRIX_VERSION: ${{ matrix.version }}
+          STEPS_INTERFILE_1X_OUTCOME: ${{ steps.interfile-1x.outcome }}
 
   # Hosted action-boundary tripwire: feed malicious payloads through the real
   # composite action using the GitHub runner directly. The local pytest suite
