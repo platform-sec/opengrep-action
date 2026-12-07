@@ -93,7 +93,7 @@ Use an explicit version to pin a different OpenGrep release:
 
 ```yaml
 with:
-  opengrep-version: '1.25.0'
+  opengrep-version: '2.1.0'
 ```
 
 For the strongest override, provide the matching SHA256 checksum of that
