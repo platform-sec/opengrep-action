@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -162,7 +162,7 @@ jobs:
       contents: read
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -172,7 +172,7 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Run zizmor
         run: |
@@ -239,7 +239,7 @@ jobs:
     needs: [validate, lint, zizmor, test-unit]
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -404,7 +404,7 @@ jobs:
         version: ['1.26.0', '1.33.1']
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -542,7 +542,7 @@ jobs:
             baseline_commit: '../../etc/passwd'
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -581,7 +581,7 @@ jobs:
     needs: [test-core, test-security]
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -638,7 +638,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -704,7 +704,7 @@ jobs:
       contents: read
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -777,7 +777,7 @@ jobs:
     if: always()
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
@@ -865,7 +865,7 @@ jobs:
     if: always()
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
           egress-policy: audit
 
