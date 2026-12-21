@@ -101,7 +101,7 @@ inputs:
       Use an explicit version for reproducibility or latest to opt into the
       newest upstream release at runtime.
     required: false
-    default: '2.1.0'
+    default: '2.2.0'
   opengrep-checksum:
     description: >
       Optional SHA256 checksum for the Linux x86 CLI asset of that version
@@ -367,8 +367,8 @@ runs:
         # on argv[0] and only exposes the `--config=` CLI when it is named
         # exactly `opengrep`, so the swap fails as a confusing bad-argument
         # error rather than a missing-file one.
-        DEFAULT_OPENGREP_VERSION="2.1.0"
-        DEFAULT_EXPECTED_SHA256="d6a68a84c01a3d8ee933f60847decf1b4d0fd7791a26833b32b95922baf28974"
+        DEFAULT_OPENGREP_VERSION="2.2.0"
+        DEFAULT_EXPECTED_SHA256="c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74"
         OPENGREP_VERSION="${INPUTS_OPENGREP_VERSION:-$DEFAULT_OPENGREP_VERSION}"
         EXPECTED_SHA256="${INPUTS_OPENGREP_CHECKSUM}"
         DOWNLOAD_URL=""
